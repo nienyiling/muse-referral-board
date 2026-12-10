@@ -52,7 +52,6 @@ h1{font-size:clamp(28px,6vw,40px);line-height:1.15;margin:6px 0 8px;font-weight:
 .btn{border:none;border-radius:12px;padding:10px 18px;font-weight:700;background:var(--accent);color:var(--accent-ink)}
 .btn.secondary{background:var(--surface2);color:var(--ink);border:1px solid var(--line)}
 .btn.teal{background:var(--accent2);color:#fff}
-.btn.link{background:none;color:var(--muted);font-weight:400;font-size:14px;text-decoration:underline;padding:6px 10px}
 .btn:disabled{opacity:.45;cursor:not-allowed}
 .msg{font-size:14px;margin-top:10px;min-height:22px}
 .msg.err{color:var(--danger)} .msg.ok{color:var(--ok)}
@@ -94,29 +93,27 @@ footer{color:var(--muted);font-size:13px;text-align:center;margin-top:28px}
   <!-- GET -->
   <section class="panel hidden" id="panelGet" role="tabpanel" aria-labelledby="tabGet">
     <h2>領一組推薦碼</h2>
-    <p class="desc">按下按鈕，系統會從公開池中挑出「已被使用次數最少」的一組；如果有好幾組次數一樣，就隨機選一組 — 分享越少人用過的，越先被推薦。</p>
+    <p class="desc">系統會自動從公開池中挑出「已被使用次數最少」的一組；如果有好幾組次數一樣，就隨機選一組 — 分享越少人用過的，越先被推薦。</p>
     <p class="note">⏰ 提醒：拿到推薦碼後，請在建立 Muse 帳號後 48 小時內到 Settings 兌換，每個帳號只有一次兌換機會。（以上為第三方指南的說法，非 Meta 官方公布，請自行留意。）</p>
-    <button class="btn teal" id="drawBtn" onclick="drawCode()" style="width:100%">🎲 幫我配一組推薦碼</button>
-
     <div id="resultBox" class="hidden">
       <div class="code-hero">
         <div class="code-big" id="resultCode">------</div>
-        <div><span class="badge" id="resultRemain">本站還剩 30 次</span><span class="badge" id="resultUsed">已被使用 0 次</span><span class="badge">優先推薦：使用次數最少</span></div>
+        <button class="btn" id="copyBtn" onclick="copyCurrent()" style="width:100%;margin-top:12px;font-size:17px">📋 複製這組推薦碼</button>
+        <div class="row" style="margin-top:10px">
+          <button class="btn secondary" onclick="drawCode(true)" style="flex:1;padding:10px 8px;white-space:nowrap">🔄 換一組</button>
+          <button class="btn secondary" id="reportBtn" onclick="reportCurrent()" style="flex:1;padding:10px 8px;white-space:nowrap">⚠️ 回報不能用</button>
+        </div>
+        <div style="margin-top:6px"><span class="badge" id="resultRemain">本站還剩 30 次</span><span class="badge" id="resultUsed">已被使用 0 次</span><span class="badge">優先推薦：使用次數最少</span></div>
       </div>
       <div class="bar"><i id="resultBar" style="width:100%"></i></div>
       <p class="note" id="resultNote" style="text-align:center"></p>
-      <div class="row" style="justify-content:center">
-        <button class="btn" id="copyBtn" onclick="copyCurrent()">📋 複製這組推薦碼</button>
-        <button class="btn secondary" onclick="drawCode(true)">換一組</button>
-      </div>
-      <div class="row" style="justify-content:center;margin-top:10px">
-        <button class="btn link" id="reportBtn" onclick="reportCurrent()">⚠️ 這組不能用，回報</button>
-      </div>
     </div>
     <div id="emptyBox" class="hidden" style="text-align:center;padding:16px 0">
       <p style="font-size:18px;font-weight:700;margin:4px 0">池子目前空了 🎈</p>
       <p class="note">所有推薦碼都已被領完。歡迎切換到「我要分享」放一組新的進來。</p>
     </div>
+    <!-- 沒有配到碼時（連線失敗或池子空了）才顯示，讓使用者可以重試 -->
+    <button class="btn teal hidden" id="retryDrawBtn" onclick="drawCode(false)" style="width:100%;margin-top:12px">🔄 重新領一組</button>
     <!-- 放在 resultBox 外面：第一次領碼就失敗、或某組碼剛好發完而 resultBox 被隱藏時，訊息仍看得到 -->
     <div class="msg" id="copyMsg" style="text-align:center" aria-live="polite"></div>
   </section>
@@ -152,6 +149,7 @@ function refreshEmpty(){
   var getVisible = !document.getElementById('panelGet').classList.contains('hidden');
   document.getElementById('emptyBox').classList.toggle('hidden',
     !(connected && lastAvailable === 0 && getVisible && !currentCode));
+  document.getElementById('retryDrawBtn').classList.toggle('hidden', !(getVisible && !currentCode && !busyDraw));
 }
 
 // 只回傳數量統計，伺服器端不回傳任何推薦碼。
@@ -205,6 +203,7 @@ function showCurrent(){
 async function drawCode(isReroll, keepMsg){
   if(busyDraw) return;
   busyDraw = true;
+  refreshEmpty();
   var msg = document.getElementById('copyMsg');
   try {
     var r = await fetch('/api/get', {
