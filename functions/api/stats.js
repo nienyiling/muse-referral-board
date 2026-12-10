@@ -1,6 +1,6 @@
 // GET /api/stats — 只回傳池子數量統計，絕對不回傳任何推薦碼。
 // 200 { ok:true, available, remaining, used }
-//   available: 池中還可發放的推薦碼組數（used < 30）
+//   available: 池中還可發放的推薦碼組數（used < 30 且未被回報封鎖）
 //   remaining: 全部可用推薦碼的本站剩餘發放次數總和
 //   used:     全部推薦碼累計已被複製計次的次數總和
 // 500 { ok:false, error:"server_error" | "db_not_configured" }
@@ -25,7 +25,7 @@ export async function onRequest(context) {
     if (!db) return json({ ok: false, error: 'db_not_configured' }, 500);
 
     const avail = await db.prepare(
-      'SELECT COUNT(*) AS available, COALESCE(SUM(30 - used), 0) AS remaining FROM codes WHERE used < 30'
+      'SELECT COUNT(*) AS available, COALESCE(SUM(30 - used), 0) AS remaining FROM codes WHERE used < 30 AND blocked = 0'
     ).first();
     const usedRow = await db.prepare(
       'SELECT COALESCE(SUM(used), 0) AS used FROM codes'

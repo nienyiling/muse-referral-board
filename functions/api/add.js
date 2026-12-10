@@ -2,6 +2,7 @@
 // Body: { "code": "QDOI5N" }
 // 200 { ok:true, code, used:0, remaining:30 }   — 已加入
 // 200 { ok:true, duplicate:true, code }         — 已經在池子裡，不重複加入
+// 400 { ok:false, error:"blocked" }             — 這組碼已被多人回報無法使用，封鎖中
 // 400 { ok:false, error:"invalid_code" }        — 格式不符（必須是 6 碼英數字大寫）
 // 400 { ok:false, error:"pool_full" }           — 池子已滿（200 組）
 // 429 { ok:false, error:"rate_limited" }        — 每 IP 每分鐘最多 5 次
@@ -63,12 +64,13 @@ export async function onRequest(context) {
     const allowed = await checkRateLimit(db, ip, 'add', RATE_LIMIT);
     if (!allowed) return json({ ok: false, error: 'rate_limited' }, 429);
 
-    const existing = await db.prepare('SELECT code FROM codes WHERE code = ?')
+    const existing = await db.prepare('SELECT code, blocked FROM codes WHERE code = ?')
       .bind(code).first();
+    if (existing && existing.blocked) return json({ ok: false, error: 'blocked' }, 400);
     if (existing) return json({ ok: true, duplicate: true, code });
 
     const countRow = await db.prepare(
-      'SELECT COUNT(*) AS n FROM codes WHERE used < 30'
+      'SELECT COUNT(*) AS n FROM codes WHERE used < 30 AND blocked = 0'
     ).first();
     if (countRow && countRow.n >= MAX_CODES) {
       return json({ ok: false, error: 'pool_full' }, 400);
@@ -80,6 +82,8 @@ export async function onRequest(context) {
       'INSERT OR IGNORE INTO codes (code, used, created_at) VALUES (?, 0, ?)'
     ).bind(code, now).run();
     if (res.meta && res.meta.changes === 0) {
+      const again = await db.prepare('SELECT blocked FROM codes WHERE code = ?').bind(code).first();
+      if (again && again.blocked) return json({ ok: false, error: 'blocked' }, 400);
       return json({ ok: true, duplicate: true, code });
     }
     return json({ ok: true, code, used: 0, remaining: 30 });

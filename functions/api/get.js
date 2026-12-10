@@ -1,4 +1,4 @@
-// POST /api/get — 從公開池推薦一組推薦碼：used < 30 中 used 最少者，
+// POST /api/get — 從公開池推薦一組推薦碼：used < 30 且未封鎖的碼中 used 最少者，
 // 同次數時隨機抽一組。Body 可省略；換一組時可帶 { "exclude": "ABCDEF" }
 // 盡量避開該組碼（若只剩該組，仍回傳它）。
 // 200 { ok:true, code, used, remaining }
@@ -60,7 +60,7 @@ export async function onRequest(context) {
     if (!allowed) return json({ ok: false, error: 'rate_limited' }, 429);
 
     const { results } = await db.prepare(
-      'SELECT code, used FROM codes WHERE used < 30 AND used = (SELECT MIN(used) FROM codes WHERE used < 30)'
+      'SELECT code, used FROM codes WHERE used < 30 AND blocked = 0 AND used = (SELECT MIN(used) FROM codes WHERE used < 30 AND blocked = 0)'
     ).all();
     if (!results || results.length === 0) {
       return json({ ok: false, error: 'empty' });

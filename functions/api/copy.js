@@ -5,7 +5,7 @@
 // （先以 copy_log 主鍵 (ip, code, day) 搶下當日名額，搶不到就只回傳現況、不加次數）。
 // 200 { ok:true, code, used, remaining, counted:true }   — 已計次
 // 200 { ok:true, code, used, remaining, counted:false }  — 今天已計過，不重複計
-// 200 { ok:false, error:"not_available" }                — 碼不存在或已在本站發放完畢
+// 200 { ok:false, error:"not_available" }                — 碼不存在、已在本站發放完畢或已被回報封鎖
 // 400 { ok:false, error:"invalid_code" }
 // 429 { ok:false, error:"rate_limited" }                 — 每 IP 每分鐘最多 20 次
 // 500 { ok:false, error:"server_error" | "db_not_configured" }
@@ -65,9 +65,9 @@ export async function onRequest(context) {
     const allowed = await checkRateLimit(db, ip, 'copy', RATE_LIMIT);
     if (!allowed) return json({ ok: false, error: 'rate_limited' }, 429);
 
-    const row = await db.prepare('SELECT used FROM codes WHERE code = ?')
+    const row = await db.prepare('SELECT used, blocked FROM codes WHERE code = ?')
       .bind(code).first();
-    if (!row || row.used >= 30) {
+    if (!row || row.blocked || row.used >= 30) {
       return json({ ok: false, error: 'not_available' });
     }
 
@@ -85,7 +85,7 @@ export async function onRequest(context) {
     }
 
     const upd = await db.prepare(
-      'UPDATE codes SET used = used + 1 WHERE code = ? AND used < 30'
+      'UPDATE codes SET used = used + 1 WHERE code = ? AND used < 30 AND blocked = 0'
     ).bind(code).run();
     if (!upd.meta || upd.meta.changes === 0) {
       return json({ ok: false, error: 'not_available' });

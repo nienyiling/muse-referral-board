@@ -52,6 +52,7 @@ h1{font-size:clamp(28px,6vw,40px);line-height:1.15;margin:6px 0 8px;font-weight:
 .btn{border:none;border-radius:12px;padding:10px 18px;font-weight:700;background:var(--accent);color:var(--accent-ink)}
 .btn.secondary{background:var(--surface2);color:var(--ink);border:1px solid var(--line)}
 .btn.teal{background:var(--accent2);color:#fff}
+.btn.link{background:none;color:var(--muted);font-weight:400;font-size:14px;text-decoration:underline;padding:6px 10px}
 .btn:disabled{opacity:.45;cursor:not-allowed}
 .msg{font-size:14px;margin-top:10px;min-height:22px}
 .msg.err{color:var(--danger)} .msg.ok{color:var(--ok)}
@@ -114,6 +115,9 @@ footer{color:var(--muted);font-size:13px;text-align:center;margin-top:28px}
         <button class="btn" id="copyBtn" onclick="copyCurrent()">📋 複製這組推薦碼</button>
         <button class="btn secondary" onclick="drawCode(true)">換一組</button>
       </div>
+      <div class="row" style="justify-content:center;margin-top:10px">
+        <button class="btn link" id="reportBtn" onclick="reportCurrent()">⚠️ 這組不能用，回報</button>
+      </div>
     </div>
     <div id="emptyBox" class="hidden" style="text-align:center;padding:16px 0">
       <p style="font-size:18px;font-weight:700;margin:4px 0">池子目前空了 🎈</p>
@@ -133,7 +137,7 @@ var MAX_USES = 30;
 var CODE_RE = /^[A-Z0-9]{6}$/;
 
 var connected = false;
-var busyAdd = false, busyDraw = false, busyCopy = false;
+var busyAdd = false, busyDraw = false, busyCopy = false, busyReport = false;
 var currentCode = null, currentUsed = 0, currentRemaining = 0;
 var lastAvailable = null;
 
@@ -324,6 +328,52 @@ async function copyCurrent(){
   }
 }
 
+// 回報「這組不能用」：同一 IP 同一組碼只算一次，3 個不同 IP 回報就下架並封鎖。
+async function reportCurrent(){
+  if(!currentCode || busyReport) return;
+  var code = currentCode;
+  if(!confirm('確定要回報 ' + code + ' 不能用嗎？\n累積 3 個人回報後，這組碼會被下架並封鎖。')) return;
+  busyReport = true;
+  var msg = document.getElementById('copyMsg');
+  try {
+    var data = null, status = 0;
+    try {
+      var r = await fetch('/api/report', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ code: code })
+      });
+      status = r.status;
+      data = await r.json();
+    } catch (e) { data = null; }
+    if(data && data.ok){
+      if(data.blocked){
+        msg.textContent = '🙏 感謝回報！' + code + ' 已被多人回報，已下架並封鎖。幫你換一組。';
+      } else if(data.already){
+        msg.textContent = '你之前已經回報過 ' + code + '，不會重複計算。幫你換一組。';
+      } else {
+        msg.textContent = '🙏 感謝回報！已記錄 ' + code + ' 不能用（目前 ' + data.reports + '/3）。幫你換一組。';
+      }
+      msg.className = 'msg ok';
+      loadStats();
+      drawCode(true, true);
+    } else if(data && data.error === 'not_available'){
+      msg.textContent = code + ' 已經下架了，幫你換一組。';
+      msg.className = 'msg ok';
+      loadStats();
+      drawCode(true, true);
+    } else if(status === 429 || (data && data.error === 'rate_limited')){
+      msg.textContent = '⛔ 操作太頻繁了，請稍等一下再試。';
+      msg.className = 'msg err';
+    } else {
+      msg.textContent = '⚠️ 回報失敗，請稍後再試一次。';
+      msg.className = 'msg err';
+    }
+  } finally {
+    busyReport = false;
+  }
+}
+
 async function addCode(){
   if(busyAdd) return;
   var input = document.getElementById('shareInput');
@@ -352,6 +402,8 @@ async function addCode(){
       loadStats();
     } else if(r.status === 429 || (data && data.error === 'rate_limited')){
       fail('操作太頻繁了，請稍等一下再試。');
+    } else if(data && data.error === 'blocked'){
+      fail('這組推薦碼 ' + raw + ' 已被多人回報無法使用，目前封鎖中，不能加入。');
     } else if(data && data.error === 'pool_full'){
       fail('池子目前已滿，請稍後再試。');
     } else {
