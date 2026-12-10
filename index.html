@@ -78,12 +78,6 @@ footer{color:var(--muted);font-size:13px;text-align:center;margin-top:28px}
     <button id="tabGet" role="tab" aria-selected="false" aria-controls="panelGet" onclick="switchTab('get')"><span class="ico">🎁</span><span><strong>我要領推薦碼</strong><small>系統自動配一組給你：優先給使用次數最少的那組，同次數隨機。</small></span></button>
   </div>
 
-  <div class="stats hidden" id="statsBox">
-    <div class="stat"><b id="statPool">–</b><span>池中可用推薦碼</span></div>
-    <div class="stat"><b id="statRemain">–</b><span>剩餘可用次數總計</span></div>
-    <div class="stat"><b id="statUsed">–</b><span>已被複製使用</span></div>
-  </div>
-
   <!-- SHARE -->
   <section class="panel hidden" id="panelShare" role="tabpanel" aria-labelledby="tabShare">
     <h2>分享你的推薦碼</h2>
@@ -126,6 +120,12 @@ footer{color:var(--muted);font-size:13px;text-align:center;margin-top:28px}
     <!-- 放在 resultBox 外面：第一次領碼就失敗、或某組碼剛好發完而 resultBox 被隱藏時，訊息仍看得到 -->
     <div class="msg" id="copyMsg" style="text-align:center" aria-live="polite"></div>
   </section>
+
+  <div class="stats hidden" id="statsBox">
+    <div class="stat"><b id="statPool">–</b><span>池中可用推薦碼</span></div>
+    <div class="stat"><b id="statRemain">–</b><span>剩餘可用次數總計</span></div>
+    <div class="stat"><b id="statUsed">–</b><span>已被複製使用</span></div>
+  </div>
 
   <footer>本頁為社群自發的推薦碼交流工具，與 Meta / Muse 官方無隸屬關係。推薦碼獎勵內容以 Muse App 內最新公告為準。</footer>
 </main>
