@@ -14,7 +14,10 @@ const RATE_LIMIT = 5; // per IP per minute
 function json(data, status = 200) {
   return new Response(JSON.stringify(data), {
     status,
-    headers: { 'Content-Type': 'application/json; charset=utf-8' },
+    headers: {
+      'Content-Type': 'application/json; charset=utf-8',
+      'Cache-Control': 'no-store',
+    },
   });
 }
 
@@ -29,8 +32,9 @@ function getClientIp(request) {
 async function checkRateLimit(db, ip, endpoint, limit) {
   const now = Math.floor(Date.now() / 1000);
   const windowStart = now - 60;
-  await db.prepare('DELETE FROM rate_log WHERE ip = ? AND endpoint = ? AND ts < ?')
-    .bind(ip, endpoint, windowStart).run();
+  // 清掉所有 IP 的過期紀錄（不只本 IP），避免只來一次的 IP 留下的紀錄無限累積。
+  await db.prepare('DELETE FROM rate_log WHERE ts < ?')
+    .bind(windowStart).run();
   const row = await db.prepare(
     'SELECT COUNT(*) AS n FROM rate_log WHERE ip = ? AND endpoint = ? AND ts >= ?'
   ).bind(ip, endpoint, windowStart).first();

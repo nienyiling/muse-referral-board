@@ -113,12 +113,13 @@ footer{color:var(--muted);font-size:13px;text-align:center;margin-top:28px}
         <button class="btn" id="copyBtn" onclick="copyCurrent()">📋 複製這組推薦碼</button>
         <button class="btn secondary" onclick="drawCode(true)">換一組</button>
       </div>
-      <div class="msg" id="copyMsg" style="text-align:center" aria-live="polite"></div>
     </div>
     <div id="emptyBox" class="hidden" style="text-align:center;padding:16px 0">
       <p style="font-size:18px;font-weight:700;margin:4px 0">池子目前空了 🎈</p>
       <p class="note">所有推薦碼都已被領完。歡迎切換到「我要分享」放一組新的進來。</p>
     </div>
+    <!-- 放在 resultBox 外面：第一次領碼就失敗、或某組碼剛好發完而 resultBox 被隱藏時，訊息仍看得到 -->
+    <div class="msg" id="copyMsg" style="text-align:center" aria-live="polite"></div>
   </section>
 
   <footer>本頁為社群自發的推薦碼交流工具，與 Meta / Muse 官方無隸屬關係。推薦碼獎勵內容以 Muse App 內最新公告為準。</footer>
@@ -196,7 +197,7 @@ function showCurrent(){
   document.getElementById('resultNote').textContent = '這是目前使用次數最少的一組。成功複製後，本站會扣 1 次。';
 }
 
-async function drawCode(isReroll){
+async function drawCode(isReroll, keepMsg){
   if(busyDraw) return;
   busyDraw = true;
   var msg = document.getElementById('copyMsg');
@@ -211,7 +212,7 @@ async function drawCode(isReroll){
       currentCode = data.code;
       currentUsed = data.used;
       currentRemaining = data.remaining;
-      msg.textContent = '';
+      if(!keepMsg){ msg.textContent = ''; msg.className = 'msg'; }
       showCurrent();
     } else if(data && data.error === 'empty'){
       currentCode = null;
@@ -303,7 +304,7 @@ async function copyCurrent(){
         currentCode = null;
         document.getElementById('resultBox').classList.add('hidden');
         loadStats();
-        setTimeout(function(){ drawCode(false); }, 600);
+        setTimeout(function(){ drawCode(false, true); }, 600);
       } else {
         msg.textContent = '✅ 已複製 ' + code + '，快去 Muse App 貼上使用吧！（本站還剩 ' + data.remaining + ' 次）';
         msg.className = 'msg ok';

@@ -7,4 +7,4 @@
 - 前端（`index.html`）只呼叫同源 `/api/*`，沒有任何寫入憑證放在網頁裡
 - API：`functions/api/add.js`（新增）、`get.js`（推薦一組：使用次數最少、同次數隨機）、`copy.js`（成功複製才計次，同一 IP 同一組碼一天只計一次）、`stats.js`（數量統計，不回傳任何碼）
 
-D1 的建表與初始資料（預置 `QDOI5N`）請見工作區的 `schema.sql`，部署步驟請見工作區的 `DEPLOY_NOTES.md`，不在這個 repo 裡。
+D1 的建表與初始資料（預置 `QDOI5N`）請見本 repo 的 `schema.sql`；部署步驟請見工作區的 `DEPLOY_NOTES.md`（不在這個 repo 裡）。

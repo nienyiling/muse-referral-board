@@ -16,7 +16,10 @@ const RATE_LIMIT = 20; // per IP per minute
 function json(data, status = 200) {
   return new Response(JSON.stringify(data), {
     status,
-    headers: { 'Content-Type': 'application/json; charset=utf-8' },
+    headers: {
+      'Content-Type': 'application/json; charset=utf-8',
+      'Cache-Control': 'no-store',
+    },
   });
 }
 
@@ -31,8 +34,9 @@ function getClientIp(request) {
 async function checkRateLimit(db, ip, endpoint, limit) {
   const now = Math.floor(Date.now() / 1000);
   const windowStart = now - 60;
-  await db.prepare('DELETE FROM rate_log WHERE ip = ? AND endpoint = ? AND ts < ?')
-    .bind(ip, endpoint, windowStart).run();
+  // 清掉所有 IP 的過期紀錄（不只本 IP），避免只來一次的 IP 留下的紀錄無限累積。
+  await db.prepare('DELETE FROM rate_log WHERE ts < ?')
+    .bind(windowStart).run();
   const row = await db.prepare(
     'SELECT COUNT(*) AS n FROM rate_log WHERE ip = ? AND endpoint = ? AND ts >= ?'
   ).bind(ip, endpoint, windowStart).first();
@@ -68,6 +72,10 @@ export async function onRequest(context) {
     }
 
     const day = new Date().toISOString().slice(0, 10); // UTC 日期
+    // copy_log 只需要保留當天的紀錄；偶爾清一次前幾天的，避免資料表無限累積。
+    if (Math.random() < 0.05) {
+      await db.prepare('DELETE FROM copy_log WHERE day < ?').bind(day).run();
+    }
     // 先搶當日名額：主鍵 (ip, code, day) 保證同一 IP 同一碼一天只計一次。
     const claim = await db.prepare(
       'INSERT OR IGNORE INTO copy_log (ip, code, day) VALUES (?, ?, ?)'
