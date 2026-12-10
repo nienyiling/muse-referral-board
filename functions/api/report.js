@@ -5,6 +5,7 @@
 // 200 { ok:true, code, reports, blocked }                 — 回報成功
 // 200 { ok:true, code, reports, blocked, already:true }   — 你之前已回報過這組
 // 200 { ok:false, error:"not_available" }                 — 碼不存在或已被封鎖
+// 200 { ok:false, error:"report_unavailable" }            — 資料庫尚未升級（未執行 migration），回報功能暫停
 // 400 { ok:false, error:"invalid_code" }
 // 429 { ok:false, error:"rate_limited" }                  — 每 IP 每分鐘最多 5 次
 // 500 { ok:false, error:"server_error" | "db_not_configured" }
@@ -46,6 +47,23 @@ async function checkRateLimit(db, ip, endpoint, limit) {
   return true;
 }
 
+// 偵測資料庫是否已執行 migrations/001_report_block.sql（有 codes.blocked 欄位與 reports 表）。
+// 還沒升級時照舊版方式運作（不排除封鎖碼、回報功能暫停），避免整站連不上。
+// 確認已升級後記在記憶體裡，之後不再重查；未升級則每次重查，升級後立即生效。
+let blockReady = false;
+async function supportsBlock(db) {
+  if (blockReady) return true;
+  try {
+    await db.prepare(
+      'SELECT (SELECT blocked FROM codes LIMIT 1) AS b, (SELECT COUNT(*) FROM reports WHERE 0) AS r'
+    ).first();
+    blockReady = true;
+  } catch (e) {
+    blockReady = false;
+  }
+  return blockReady;
+}
+
 export async function onRequest(context) {
   try {
     const { request, env } = context;
@@ -64,6 +82,8 @@ export async function onRequest(context) {
     const ip = getClientIp(request);
     const allowed = await checkRateLimit(db, ip, 'report', RATE_LIMIT);
     if (!allowed) return json({ ok: false, error: 'rate_limited' }, 429);
+
+    if (!(await supportsBlock(db))) return json({ ok: false, error: 'report_unavailable' });
 
     const row = await db.prepare('SELECT blocked FROM codes WHERE code = ?')
       .bind(code).first();

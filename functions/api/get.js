@@ -41,6 +41,23 @@ async function checkRateLimit(db, ip, endpoint, limit) {
   return true;
 }
 
+// 偵測資料庫是否已執行 migrations/001_report_block.sql（有 codes.blocked 欄位與 reports 表）。
+// 還沒升級時照舊版方式運作（不排除封鎖碼、回報功能暫停），避免整站連不上。
+// 確認已升級後記在記憶體裡，之後不再重查；未升級則每次重查，升級後立即生效。
+let blockReady = false;
+async function supportsBlock(db) {
+  if (blockReady) return true;
+  try {
+    await db.prepare(
+      'SELECT (SELECT blocked FROM codes LIMIT 1) AS b, (SELECT COUNT(*) FROM reports WHERE 0) AS r'
+    ).first();
+    blockReady = true;
+  } catch (e) {
+    blockReady = false;
+  }
+  return blockReady;
+}
+
 export async function onRequest(context) {
   try {
     const { request, env } = context;
@@ -59,8 +76,9 @@ export async function onRequest(context) {
     const allowed = await checkRateLimit(db, ip, 'get', RATE_LIMIT);
     if (!allowed) return json({ ok: false, error: 'rate_limited' }, 429);
 
+    const B = (await supportsBlock(db)) ? ' AND blocked = 0' : '';
     const { results } = await db.prepare(
-      'SELECT code, used FROM codes WHERE used < 30 AND blocked = 0 AND used = (SELECT MIN(used) FROM codes WHERE used < 30 AND blocked = 0)'
+      `SELECT code, used FROM codes WHERE used < 30${B} AND used = (SELECT MIN(used) FROM codes WHERE used < 30${B})`
     ).all();
     if (!results || results.length === 0) {
       return json({ ok: false, error: 'empty' });

@@ -362,6 +362,9 @@ async function reportCurrent(){
       msg.className = 'msg ok';
       loadStats();
       drawCode(true, true);
+    } else if(data && data.error === 'report_unavailable'){
+      msg.textContent = '⚠️ 回報功能暫時無法使用，請先按「換一組」。';
+      msg.className = 'msg err';
     } else if(status === 429 || (data && data.error === 'rate_limited')){
       msg.textContent = '⛔ 操作太頻繁了，請稍等一下再試。';
       msg.className = 'msg err';

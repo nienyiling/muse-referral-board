@@ -15,6 +15,23 @@ function json(data, status = 200) {
   });
 }
 
+// 偵測資料庫是否已執行 migrations/001_report_block.sql（有 codes.blocked 欄位與 reports 表）。
+// 還沒升級時照舊版方式運作（不排除封鎖碼、回報功能暫停），避免整站連不上。
+// 確認已升級後記在記憶體裡，之後不再重查；未升級則每次重查，升級後立即生效。
+let blockReady = false;
+async function supportsBlock(db) {
+  if (blockReady) return true;
+  try {
+    await db.prepare(
+      'SELECT (SELECT blocked FROM codes LIMIT 1) AS b, (SELECT COUNT(*) FROM reports WHERE 0) AS r'
+    ).first();
+    blockReady = true;
+  } catch (e) {
+    blockReady = false;
+  }
+  return blockReady;
+}
+
 export async function onRequest(context) {
   try {
     const { request, env } = context;
@@ -24,8 +41,9 @@ export async function onRequest(context) {
     const db = env.DB;
     if (!db) return json({ ok: false, error: 'db_not_configured' }, 500);
 
+    const B = (await supportsBlock(db)) ? ' AND blocked = 0' : '';
     const avail = await db.prepare(
-      'SELECT COUNT(*) AS available, COALESCE(SUM(30 - used), 0) AS remaining FROM codes WHERE used < 30 AND blocked = 0'
+      `SELECT COUNT(*) AS available, COALESCE(SUM(30 - used), 0) AS remaining FROM codes WHERE used < 30${B}`
     ).first();
     const usedRow = await db.prepare(
       'SELECT COALESCE(SUM(used), 0) AS used FROM codes'

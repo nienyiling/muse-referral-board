@@ -45,6 +45,23 @@ async function checkRateLimit(db, ip, endpoint, limit) {
   return true;
 }
 
+// 偵測資料庫是否已執行 migrations/001_report_block.sql（有 codes.blocked 欄位與 reports 表）。
+// 還沒升級時照舊版方式運作（不排除封鎖碼、回報功能暫停），避免整站連不上。
+// 確認已升級後記在記憶體裡，之後不再重查；未升級則每次重查，升級後立即生效。
+let blockReady = false;
+async function supportsBlock(db) {
+  if (blockReady) return true;
+  try {
+    await db.prepare(
+      'SELECT (SELECT blocked FROM codes LIMIT 1) AS b, (SELECT COUNT(*) FROM reports WHERE 0) AS r'
+    ).first();
+    blockReady = true;
+  } catch (e) {
+    blockReady = false;
+  }
+  return blockReady;
+}
+
 export async function onRequest(context) {
   try {
     const { request, env } = context;
@@ -64,13 +81,16 @@ export async function onRequest(context) {
     const allowed = await checkRateLimit(db, ip, 'add', RATE_LIMIT);
     if (!allowed) return json({ ok: false, error: 'rate_limited' }, 429);
 
-    const existing = await db.prepare('SELECT code, blocked FROM codes WHERE code = ?')
-      .bind(code).first();
+    const hasBlock = await supportsBlock(db);
+    const B = hasBlock ? ' AND blocked = 0' : '';
+    const existing = await db.prepare(
+      `SELECT code${hasBlock ? ', blocked' : ''} FROM codes WHERE code = ?`
+    ).bind(code).first();
     if (existing && existing.blocked) return json({ ok: false, error: 'blocked' }, 400);
     if (existing) return json({ ok: true, duplicate: true, code });
 
     const countRow = await db.prepare(
-      'SELECT COUNT(*) AS n FROM codes WHERE used < 30 AND blocked = 0'
+      `SELECT COUNT(*) AS n FROM codes WHERE used < 30${B}`
     ).first();
     if (countRow && countRow.n >= MAX_CODES) {
       return json({ ok: false, error: 'pool_full' }, 400);
@@ -82,7 +102,9 @@ export async function onRequest(context) {
       'INSERT OR IGNORE INTO codes (code, used, created_at) VALUES (?, 0, ?)'
     ).bind(code, now).run();
     if (res.meta && res.meta.changes === 0) {
-      const again = await db.prepare('SELECT blocked FROM codes WHERE code = ?').bind(code).first();
+      const again = hasBlock
+        ? await db.prepare('SELECT blocked FROM codes WHERE code = ?').bind(code).first()
+        : null;
       if (again && again.blocked) return json({ ok: false, error: 'blocked' }, 400);
       return json({ ok: true, duplicate: true, code });
     }
