@@ -1,0 +1,374 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"/>
+<meta name="color-scheme" content="light dark"/>
+<meta property="og:title" content="Muse推薦碼交流站"/>
+<meta property="og:description" content="免登入分享與領取 Muse 推薦碼，每組碼在本站最多發放 30 次。"/>
+<meta property="og:type" content="website"/>
+<link rel="icon" href="data:,"/>
+<title>Muse推薦碼交流站</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;700&family=IBM+Plex+Mono:wght@600;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#f4f5fa; --surface:#ffffff; --surface2:#eef0f7; --ink:#14161f; --muted:#5b6070; --line:#dde0ea;
+  --accent:#4f46e5; --accent2:#0e9f8a; --accent-ink:#fff; --warn:#b45309; --danger:#dc2626; --ok:#0e9f8a;
+  --radius:18px;
+}
+@media (prefers-color-scheme: dark){
+  :root{ --bg:#0e1016; --surface:#171a24; --surface2:#1f2331; --ink:#eef0f7; --muted:#9aa0b3; --line:#2a2f42; --accent:#818cf8; --accent-ink:#12131f; }
+}
+*{box-sizing:border-box}
+body{margin:0;font-family:"Noto Sans TC",system-ui,sans-serif;background:var(--bg);color:var(--ink);padding-bottom:max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px));line-height:1.6}
+button,input{font:inherit}
+button{min-height:44px;cursor:pointer}
+.wrap{max-width:880px;margin:0 auto;padding:20px 16px 48px}
+h1{font-size:clamp(28px,6vw,40px);line-height:1.15;margin:6px 0 8px;font-weight:700;letter-spacing:-.02em}
+.lead{color:var(--muted);font-size:16px;margin:0 0 6px;max-width:640px}
+.sync{font-size:13.5px;margin:10px 0 0;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.sync .dot{width:9px;height:9px;border-radius:50%;background:var(--warn);flex:none}
+.sync.ok .dot{background:var(--ok)} .sync.err .dot{background:var(--danger)}
+.sync button{min-height:36px;padding:4px 12px;font-size:13px}
+.stats{display:flex;flex-wrap:wrap;gap:10px;margin:18px 0}
+.stat{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:10px 14px;min-width:120px}
+.stat b{display:block;font-size:22px;line-height:1.1}
+.stat span{font-size:13px;color:var(--muted)}
+.choice{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:18px 0}
+@media(max-width:560px){.choice{grid-template-columns:1fr}}
+.choice button{text-align:left;border:2px solid var(--line);background:var(--surface);border-radius:var(--radius);padding:18px;display:flex;gap:14px;align-items:flex-start;min-height:96px}
+.choice button.active{border-color:var(--accent);background:var(--surface)}
+.choice .ico{font-size:28px;line-height:1}
+.choice strong{display:block;font-size:18px}
+.choice small{color:var(--muted);font-size:14px;line-height:1.5;display:block;margin-top:2px}
+.panel{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);padding:20px;margin:14px 0}
+.panel h2{margin:0 0 6px;font-size:20px}
+.panel p.desc{color:var(--muted);margin:0 0 14px;font-size:14.5px}
+.row{display:flex;gap:10px;flex-wrap:wrap}
+.row input{flex:1;min-width:200px;min-height:48px;border:1.5px solid var(--line);border-radius:12px;padding:10px 14px;background:var(--bg);color:var(--ink);text-transform:uppercase;font-family:"IBM Plex Mono",monospace;font-size:18px;letter-spacing:.08em}
+.field-label{display:block;margin-bottom:6px;font-size:13.5px;color:var(--muted)}
+.btn{border:none;border-radius:12px;padding:10px 18px;font-weight:700;background:var(--accent);color:var(--accent-ink)}
+.btn.secondary{background:var(--surface2);color:var(--ink);border:1px solid var(--line)}
+.btn.teal{background:var(--accent2);color:#fff}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.msg{font-size:14px;margin-top:10px;min-height:22px}
+.msg.err{color:var(--danger)} .msg.ok{color:var(--ok)}
+.code-hero{text-align:center;padding:10px 0 4px}
+.code-big{font-family:"IBM Plex Mono",monospace;font-size:clamp(36px,9vw,56px);font-weight:700;letter-spacing:.12em;line-height:1.1;word-break:break-all}
+.badge{display:inline-block;background:var(--surface2);border:1px solid var(--line);border-radius:999px;padding:4px 12px;font-size:13px;color:var(--muted);margin:8px 4px 0}
+.bar{height:10px;background:var(--surface2);border-radius:999px;overflow:hidden;margin:14px 0 6px}
+.bar i{display:block;height:100%;background:linear-gradient(90deg,var(--accent),var(--accent2));transition:width .4s}
+.note{font-size:13.5px;color:var(--muted)}
+.hidden{display:none!important}
+footer{color:var(--muted);font-size:13px;text-align:center;margin-top:28px}
+</style>
+</head>
+<body>
+<main class="wrap">
+  <p style="margin:0;font-weight:700;color:var(--accent)">免登入 · 公開交流 · 每組本站最多發放 30 次</p>
+  <h1>Muse 推薦碼交流站</h1>
+  <p class="lead">有多的推薦碼就分享出來，需要的人就領一組。所有訪客共用同一個公開池子：你分享的碼會放進池子，之後有人來領碼時就有機會拿到你這組。系統會<strong>優先推薦使用次數最少</strong>的推薦碼（次數相同時隨機抽），每組碼在本站最多發放 30 次，用滿就自動下架。</p>
+  <p class="sync" id="syncStatus"><span class="dot"></span><span id="syncText">正在連上公開池…</span><button class="btn secondary hidden" id="retryBtn" onclick="loadStats()">重試連線</button></p>
+
+  <div class="choice" role="tablist" aria-label="你要做什麼">
+    <button id="tabShare" role="tab" aria-selected="false" aria-controls="panelShare" onclick="switchTab('share')"><span class="ico">📤</span><span><strong>我要分享推薦碼</strong><small>把你的 Muse 推薦碼貼進池子，讓需要的人使用，在本站最多被發放 30 次。</small></span></button>
+    <button id="tabGet" role="tab" aria-selected="false" aria-controls="panelGet" onclick="switchTab('get')"><span class="ico">🎁</span><span><strong>我要領推薦碼</strong><small>系統自動配一組給你：優先給使用次數最少的那組，同次數隨機。</small></span></button>
+  </div>
+
+  <div class="stats hidden" id="statsBox">
+    <div class="stat"><b id="statPool">–</b><span>池中可用推薦碼</span></div>
+    <div class="stat"><b id="statRemain">–</b><span>剩餘可用次數總計</span></div>
+    <div class="stat"><b id="statUsed">–</b><span>已被複製使用</span></div>
+  </div>
+
+  <!-- SHARE -->
+  <section class="panel hidden" id="panelShare" role="tabpanel" aria-labelledby="tabShare">
+    <h2>分享你的推薦碼</h2>
+    <p class="desc">這裡只能放推薦碼本身。請只貼 6 個英文字母或數字組成的推薦碼（例如 QDOI5N），不要貼連結、廣告、聯絡方式或其他文字，系統會自動擋下。送出後會寫進公開池，之後有人來領碼時就有機會拿到你這組。</p>
+    <label class="field-label" for="shareInput">推薦碼（6 個英文字母或數字，例如 QDOI5N）</label>
+    <div class="row">
+      <input id="shareInput" placeholder="貼上推薦碼，例如 QDOI5N" maxlength="6" autocomplete="off" autocapitalize="characters"/>
+      <button class="btn" id="addBtn" onclick="addCode()">加入交流池</button>
+    </div>
+    <div class="msg" id="shareMsg" aria-live="polite"></div>
+    <p class="note">加入後，這組碼在本站最多發放 30 次；每被成功複製一次就少一次，用滿後自動下架。如果這組碼已經有人分享過，系統會提醒你已經分享過了，不會重複加入。</p>
+  </section>
+
+  <!-- GET -->
+  <section class="panel hidden" id="panelGet" role="tabpanel" aria-labelledby="tabGet">
+    <h2>領一組推薦碼</h2>
+    <p class="desc">按下按鈕，系統會從公開池中挑出「已被使用次數最少」的一組；如果有好幾組次數一樣，就隨機選一組 — 分享越少人用過的，越先被推薦。</p>
+    <p class="note">⏰ 提醒：拿到推薦碼後，請在建立 Muse 帳號後 48 小時內到 Settings 兌換，每個帳號只有一次兌換機會。（以上為第三方指南的說法，非 Meta 官方公布，請自行留意。）</p>
+    <button class="btn teal" id="drawBtn" onclick="drawCode()" style="width:100%">🎲 幫我配一組推薦碼</button>
+
+    <div id="resultBox" class="hidden">
+      <div class="code-hero">
+        <div class="code-big" id="resultCode">------</div>
+        <div><span class="badge" id="resultRemain">本站還剩 30 次</span><span class="badge" id="resultUsed">已被使用 0 次</span><span class="badge">優先推薦：使用次數最少</span></div>
+      </div>
+      <div class="bar"><i id="resultBar" style="width:100%"></i></div>
+      <p class="note" id="resultNote" style="text-align:center"></p>
+      <div class="row" style="justify-content:center">
+        <button class="btn" id="copyBtn" onclick="copyCurrent()">📋 複製這組推薦碼</button>
+        <button class="btn secondary" onclick="drawCode(true)">換一組</button>
+      </div>
+      <div class="msg" id="copyMsg" style="text-align:center" aria-live="polite"></div>
+    </div>
+    <div id="emptyBox" class="hidden" style="text-align:center;padding:16px 0">
+      <p style="font-size:18px;font-weight:700;margin:4px 0">池子目前空了 🎈</p>
+      <p class="note">所有推薦碼都已被領完。歡迎切換到「我要分享」放一組新的進來。</p>
+    </div>
+  </section>
+
+  <footer>本頁為社群自發的推薦碼交流工具，與 Meta / Muse 官方無隸屬關係。推薦碼獎勵內容以 Muse App 內最新公告為準。</footer>
+</main>
+<script>
+// ---- 後端：Cloudflare Pages Functions + D1 ----
+// 前端只呼叫同源 /api/*，不再連任何第三方資料服務，也沒有寫死的池子 key。
+// 所有計次、去重、限流都在伺服器端做。
+var MAX_USES = 30;
+var CODE_RE = /^[A-Z0-9]{6}$/;
+
+var connected = false;
+var busyAdd = false, busyDraw = false, busyCopy = false;
+var currentCode = null, currentUsed = 0, currentRemaining = 0;
+var lastAvailable = null;
+
+function setSync(state, text){
+  var el = document.getElementById('syncStatus');
+  el.className = 'sync' + (state ? ' ' + state : '');
+  document.getElementById('syncText').textContent = text;
+  document.getElementById('retryBtn').classList.toggle('hidden', state !== 'err');
+}
+
+function refreshEmpty(){
+  var getVisible = !document.getElementById('panelGet').classList.contains('hidden');
+  document.getElementById('emptyBox').classList.toggle('hidden',
+    !(connected && lastAvailable === 0 && getVisible && !currentCode));
+}
+
+// 只回傳數量統計，伺服器端不回傳任何推薦碼。
+async function loadStats(){
+  setSync('', '正在連上公開池…');
+  try {
+    var r = await fetch('/api/stats', { cache: 'no-store' });
+    var data = await r.json();
+    if(!data || !data.ok) throw new Error('stats failed');
+    connected = true;
+    lastAvailable = data.available;
+    document.getElementById('statPool').textContent = data.available;
+    document.getElementById('statRemain').textContent = data.remaining;
+    document.getElementById('statUsed').textContent = data.used;
+    setSync('ok', '☁️ 已連上公開池 · 所有訪客共用同一份資料');
+    refreshEmpty();
+  } catch (e) {
+    connected = false;
+    lastAvailable = null;
+    document.getElementById('statPool').textContent = '–';
+    document.getElementById('statRemain').textContent = '–';
+    document.getElementById('statUsed').textContent = '–';
+    setSync('err', '⚠️ 公開池暫時連不上，請檢查網路後按「重試連線」。');
+    refreshEmpty();
+  }
+}
+
+function switchTab(which){
+  document.getElementById('statsBox').classList.remove('hidden');
+  document.getElementById('tabShare').classList.toggle('active', which === 'share');
+  document.getElementById('tabGet').classList.toggle('active', which === 'get');
+  document.getElementById('tabShare').setAttribute('aria-selected', which === 'share' ? 'true' : 'false');
+  document.getElementById('tabGet').setAttribute('aria-selected', which === 'get' ? 'true' : 'false');
+  document.getElementById('panelShare').classList.toggle('hidden', which !== 'share');
+  document.getElementById('panelGet').classList.toggle('hidden', which !== 'get');
+  refreshEmpty();
+  if(which === 'get' && !currentCode) drawCode(false);
+}
+
+function showCurrent(){
+  if(!currentCode) return;
+  document.getElementById('resultBox').classList.remove('hidden');
+  document.getElementById('emptyBox').classList.add('hidden');
+  document.getElementById('resultCode').textContent = currentCode;
+  document.getElementById('resultRemain').textContent = '本站還剩 ' + currentRemaining + ' 次';
+  document.getElementById('resultUsed').textContent = '已被使用 ' + currentUsed + ' 次';
+  document.getElementById('resultBar').style.width = (currentRemaining / MAX_USES * 100) + '%';
+  document.getElementById('resultNote').textContent = '這是目前使用次數最少的一組。成功複製後，本站會扣 1 次。';
+}
+
+async function drawCode(isReroll){
+  if(busyDraw) return;
+  busyDraw = true;
+  var msg = document.getElementById('copyMsg');
+  try {
+    var r = await fetch('/api/get', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(isReroll && currentCode ? { exclude: currentCode } : {})
+    });
+    var data = await r.json();
+    if(data && data.ok){
+      currentCode = data.code;
+      currentUsed = data.used;
+      currentRemaining = data.remaining;
+      msg.textContent = '';
+      showCurrent();
+    } else if(data && data.error === 'empty'){
+      currentCode = null;
+      document.getElementById('resultBox').classList.add('hidden');
+      lastAvailable = 0;
+      refreshEmpty();
+    } else if(r.status === 429 || (data && data.error === 'rate_limited')){
+      msg.textContent = '⛔ 操作太頻繁了，請稍等一下再試。';
+      msg.className = 'msg err';
+    } else {
+      msg.textContent = '⚠️ 領碼失敗，請檢查網路後再按一次。';
+      msg.className = 'msg err';
+    }
+  } catch (e) {
+    msg.textContent = '⚠️ 領碼失敗，請檢查網路後再按一次。';
+    msg.className = 'msg err';
+  } finally {
+    busyDraw = false;
+    refreshEmpty();
+  }
+}
+
+// 剪貼簿寫入：先試 clipboard API，失敗再試 execCommand，
+// 兩個都失敗就直接顯示該組碼、提示手動複製，絕對不扣次數。
+async function copyTextToClipboard(text){
+  try {
+    if(navigator.clipboard && navigator.clipboard.writeText){
+      await navigator.clipboard.writeText(text);
+      return true;
+    }
+  } catch (e) { /* fall through to execCommand */ }
+  try {
+    var ta = document.createElement('textarea');
+    ta.value = text; ta.style.position = 'fixed'; ta.style.opacity = '0';
+    document.body.appendChild(ta); ta.select();
+    var ok = document.execCommand('copy');
+    document.body.removeChild(ta);
+    return !!ok;
+  } catch (e) {
+    return false;
+  }
+}
+
+function alreadyCountedLocally(code){
+  try { return localStorage.getItem('copied:' + code) === '1'; }
+  catch (e) { return false; }
+}
+function markCountedLocally(code){
+  try { localStorage.setItem('copied:' + code, '1'); } catch (e) {}
+}
+
+async function copyCurrent(){
+  if(!currentCode || busyCopy) return;
+  busyCopy = true;
+  var code = currentCode;
+  var msg = document.getElementById('copyMsg');
+  try {
+    // 1) 一定要先真的複製成功，才考慮扣次。
+    var copied = await copyTextToClipboard(code);
+    if(!copied){
+      msg.textContent = '⚠️ 自動複製失敗，請手動複製：' + code + '（這次不會扣次數）';
+      msg.className = 'msg err';
+      return;
+    }
+    // 2) 同一瀏覽器對同一組碼只扣一次：扣過就不再呼叫 /api/copy。
+    if(alreadyCountedLocally(code)){
+      msg.textContent = '✅ 已複製 ' + code + '！你這台裝置已經為這組碼計過一次，這次不會重複扣次。';
+      msg.className = 'msg ok';
+      return;
+    }
+    // 3) 呼叫後端計次（伺服器端原子更新 + 同 IP 同碼一天只計一次）。
+    var data = null, status = 0;
+    try {
+      var r = await fetch('/api/copy', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ code: code })
+      });
+      status = r.status;
+      data = await r.json();
+    } catch (e) { data = null; }
+    if(data && data.ok){
+      markCountedLocally(code);
+      currentUsed = data.used;
+      currentRemaining = data.remaining;
+      if(data.remaining <= 0){
+        msg.textContent = '✅ 已複製 ' + code + '！這組在本站剛好發放完畢，已自動下架。';
+        msg.className = 'msg ok';
+        currentCode = null;
+        document.getElementById('resultBox').classList.add('hidden');
+        loadStats();
+        setTimeout(function(){ drawCode(false); }, 600);
+      } else {
+        msg.textContent = '✅ 已複製 ' + code + '，快去 Muse App 貼上使用吧！（本站還剩 ' + data.remaining + ' 次）';
+        msg.className = 'msg ok';
+        showCurrent();
+        loadStats();
+      }
+    } else if(status === 429 || (data && data.error === 'rate_limited')){
+      msg.textContent = '✅ 已複製 ' + code + '，但操作太頻繁，這次沒有扣到次數，請稍後再試。';
+      msg.className = 'msg ok';
+    } else {
+      msg.textContent = '✅ 已複製 ' + code + '！但次數同步失敗，請重新整理頁面確認。';
+      msg.className = 'msg ok';
+    }
+  } finally {
+    busyCopy = false;
+  }
+}
+
+async function addCode(){
+  if(busyAdd) return;
+  var input = document.getElementById('shareInput');
+  var msg = document.getElementById('shareMsg');
+  var raw = (input.value || '').replace(/\s+/g, '').toUpperCase();
+  function fail(t){ msg.textContent = '⛔ ' + t; msg.className = 'msg err'; }
+  if(!raw) return fail('請先貼上你的推薦碼。');
+  if(/HTTP|WWW\.|\.COM|\.TW|@/.test(raw)) return fail('這裡只能放推薦碼，不能放連結或聯絡方式喔。');
+  if(!CODE_RE.test(raw)) return fail('格式不對：推薦碼是 6 個英文字母或數字（例如 QDOI5N），不能有空白、符號或其他文字。');
+  busyAdd = true;
+  msg.textContent = '⏳ 正在寫入公開池…'; msg.className = 'msg';
+  try {
+    var r = await fetch('/api/add', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ code: raw })
+    });
+    var data = null;
+    try { data = await r.json(); } catch (e) { data = null; }
+    if(data && data.ok && data.duplicate){
+      fail('這組推薦碼 ' + raw + ' 已經分享過了，已經在池子裡，不會重複加入。');
+    } else if(data && data.ok){
+      input.value = '';
+      msg.textContent = '🎉 感謝分享！' + raw + ' 已加入公開池，之後有人來領碼時就有機會拿到你這組。因為它是使用次數最少的一組，會被優先推薦。';
+      msg.className = 'msg ok';
+      loadStats();
+    } else if(r.status === 429 || (data && data.error === 'rate_limited')){
+      fail('操作太頻繁了，請稍等一下再試。');
+    } else if(data && data.error === 'pool_full'){
+      fail('池子目前已滿，請稍後再試。');
+    } else {
+      fail('寫入公開池失敗，請稍後再試一次。');
+    }
+  } catch (e) {
+    fail('寫入公開池失敗，請檢查網路後再試一次。');
+  } finally {
+    busyAdd = false;
+  }
+}
+
+document.getElementById('shareInput').addEventListener('input', function(){
+  // 貼入時自動轉大寫、去空白。
+  var v = this.value.replace(/\s+/g, '').toUpperCase();
+  if(v !== this.value) this.value = v;
+});
+document.getElementById('shareInput').addEventListener('keydown', function(e){ if(e.key === 'Enter') addCode(); });
+loadStats();
+</script>
+</body>
+</html>

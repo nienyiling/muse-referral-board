@@ -1,0 +1,92 @@
+// POST /api/copy — 成功複製一次，記一次數。
+// Body: { "code": "QDOI5N" }
+// 計次用單一原子更新：UPDATE codes SET used = used + 1 WHERE code = ? AND used < 30，
+// used 絕不會超過 30；同一 IP 對同一組碼、同一天只計一次
+// （先以 copy_log 主鍵 (ip, code, day) 搶下當日名額，搶不到就只回傳現況、不加次數）。
+// 200 { ok:true, code, used, remaining, counted:true }   — 已計次
+// 200 { ok:true, code, used, remaining, counted:false }  — 今天已計過，不重複計
+// 200 { ok:false, error:"not_available" }                — 碼不存在或已在本站發放完畢
+// 400 { ok:false, error:"invalid_code" }
+// 429 { ok:false, error:"rate_limited" }                 — 每 IP 每分鐘最多 20 次
+// 500 { ok:false, error:"server_error" | "db_not_configured" }
+
+const CODE_RE = /^[A-Z0-9]{6}$/;
+const RATE_LIMIT = 20; // per IP per minute
+
+function json(data, status = 200) {
+  return new Response(JSON.stringify(data), {
+    status,
+    headers: { 'Content-Type': 'application/json; charset=utf-8' },
+  });
+}
+
+function getClientIp(request) {
+  const cf = request.headers.get('CF-Connecting-IP');
+  if (cf) return cf.trim();
+  const xff = request.headers.get('X-Forwarded-For');
+  if (xff) return xff.split(',')[0].trim();
+  return 'unknown';
+}
+
+async function checkRateLimit(db, ip, endpoint, limit) {
+  const now = Math.floor(Date.now() / 1000);
+  const windowStart = now - 60;
+  await db.prepare('DELETE FROM rate_log WHERE ip = ? AND endpoint = ? AND ts < ?')
+    .bind(ip, endpoint, windowStart).run();
+  const row = await db.prepare(
+    'SELECT COUNT(*) AS n FROM rate_log WHERE ip = ? AND endpoint = ? AND ts >= ?'
+  ).bind(ip, endpoint, windowStart).first();
+  if (row && row.n >= limit) return false;
+  await db.prepare('INSERT INTO rate_log (ip, endpoint, ts) VALUES (?, ?, ?)')
+    .bind(ip, endpoint, now).run();
+  return true;
+}
+
+export async function onRequest(context) {
+  try {
+    const { request, env } = context;
+    if (request.method !== 'POST') {
+      return json({ ok: false, error: 'method_not_allowed' }, 405);
+    }
+    const db = env.DB;
+    if (!db) return json({ ok: false, error: 'db_not_configured' }, 500);
+
+    let body = null;
+    try { body = await request.json(); }
+    catch (e) { return json({ ok: false, error: 'invalid_json' }, 400); }
+    const code = typeof body?.code === 'string' ? body.code.trim().toUpperCase() : '';
+    if (!CODE_RE.test(code)) return json({ ok: false, error: 'invalid_code' }, 400);
+
+    const ip = getClientIp(request);
+    const allowed = await checkRateLimit(db, ip, 'copy', RATE_LIMIT);
+    if (!allowed) return json({ ok: false, error: 'rate_limited' }, 429);
+
+    const row = await db.prepare('SELECT used FROM codes WHERE code = ?')
+      .bind(code).first();
+    if (!row || row.used >= 30) {
+      return json({ ok: false, error: 'not_available' });
+    }
+
+    const day = new Date().toISOString().slice(0, 10); // UTC 日期
+    // 先搶當日名額：主鍵 (ip, code, day) 保證同一 IP 同一碼一天只計一次。
+    const claim = await db.prepare(
+      'INSERT OR IGNORE INTO copy_log (ip, code, day) VALUES (?, ?, ?)'
+    ).bind(ip, code, day).run();
+    if (!claim.meta || claim.meta.changes === 0) {
+      return json({ ok: true, code, used: row.used, remaining: 30 - row.used, counted: false });
+    }
+
+    const upd = await db.prepare(
+      'UPDATE codes SET used = used + 1 WHERE code = ? AND used < 30'
+    ).bind(code).run();
+    if (!upd.meta || upd.meta.changes === 0) {
+      return json({ ok: false, error: 'not_available' });
+    }
+    const fresh = await db.prepare('SELECT used FROM codes WHERE code = ?')
+      .bind(code).first();
+    const used = fresh ? fresh.used : row.used + 1;
+    return json({ ok: true, code, used, remaining: 30 - used, counted: true });
+  } catch (e) {
+    return json({ ok: false, error: 'server_error' }, 500);
+  }
+}

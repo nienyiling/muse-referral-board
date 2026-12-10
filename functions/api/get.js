@@ -1,0 +1,75 @@
+// POST /api/get — 從公開池推薦一組推薦碼：used < 30 中 used 最少者，
+// 同次數時隨機抽一組。Body 可省略；換一組時可帶 { "exclude": "ABCDEF" }
+// 盡量避開該組碼（若只剩該組，仍回傳它）。
+// 200 { ok:true, code, used, remaining }
+// 200 { ok:false, error:"empty" }           — 池子裡沒有可用的碼
+// 429 { ok:false, error:"rate_limited" }    — 每 IP 每分鐘最多 30 次
+// 500 { ok:false, error:"server_error" | "db_not_configured" }
+
+const RATE_LIMIT = 30; // per IP per minute
+
+function json(data, status = 200) {
+  return new Response(JSON.stringify(data), {
+    status,
+    headers: { 'Content-Type': 'application/json; charset=utf-8' },
+  });
+}
+
+function getClientIp(request) {
+  const cf = request.headers.get('CF-Connecting-IP');
+  if (cf) return cf.trim();
+  const xff = request.headers.get('X-Forwarded-For');
+  if (xff) return xff.split(',')[0].trim();
+  return 'unknown';
+}
+
+async function checkRateLimit(db, ip, endpoint, limit) {
+  const now = Math.floor(Date.now() / 1000);
+  const windowStart = now - 60;
+  await db.prepare('DELETE FROM rate_log WHERE ip = ? AND endpoint = ? AND ts < ?')
+    .bind(ip, endpoint, windowStart).run();
+  const row = await db.prepare(
+    'SELECT COUNT(*) AS n FROM rate_log WHERE ip = ? AND endpoint = ? AND ts >= ?'
+  ).bind(ip, endpoint, windowStart).first();
+  if (row && row.n >= limit) return false;
+  await db.prepare('INSERT INTO rate_log (ip, endpoint, ts) VALUES (?, ?, ?)')
+    .bind(ip, endpoint, now).run();
+  return true;
+}
+
+export async function onRequest(context) {
+  try {
+    const { request, env } = context;
+    if (request.method !== 'POST') {
+      return json({ ok: false, error: 'method_not_allowed' }, 405);
+    }
+    const db = env.DB;
+    if (!db) return json({ ok: false, error: 'db_not_configured' }, 500);
+
+    let body = {};
+    try { body = await request.json(); } catch (e) { body = {}; }
+    const exclude = typeof body?.exclude === 'string'
+      ? body.exclude.trim().toUpperCase() : '';
+
+    const ip = getClientIp(request);
+    const allowed = await checkRateLimit(db, ip, 'get', RATE_LIMIT);
+    if (!allowed) return json({ ok: false, error: 'rate_limited' }, 429);
+
+    const { results } = await db.prepare(
+      'SELECT code, used FROM codes WHERE used < 30 AND used = (SELECT MIN(used) FROM codes WHERE used < 30)'
+    ).all();
+    if (!results || results.length === 0) {
+      return json({ ok: false, error: 'empty' });
+    }
+
+    let ties = results;
+    if (exclude && results.length > 1) {
+      const others = results.filter((r) => r.code !== exclude);
+      if (others.length > 0) ties = others;
+    }
+    const pick = ties[Math.floor(Math.random() * ties.length)];
+    return json({ ok: true, code: pick.code, used: pick.used, remaining: 30 - pick.used });
+  } catch (e) {
+    return json({ ok: false, error: 'server_error' }, 500);
+  }
+}

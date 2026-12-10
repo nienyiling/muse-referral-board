@@ -1,0 +1,85 @@
+// POST /api/add — 把一組推薦碼加入公開池。
+// Body: { "code": "QDOI5N" }
+// 200 { ok:true, code, used:0, remaining:30 }   — 已加入
+// 200 { ok:true, duplicate:true, code }         — 已經在池子裡，不重複加入
+// 400 { ok:false, error:"invalid_code" }        — 格式不符（必須是 6 碼英數字大寫）
+// 400 { ok:false, error:"pool_full" }           — 池子已滿（200 組）
+// 429 { ok:false, error:"rate_limited" }        — 每 IP 每分鐘最多 5 次
+// 500 { ok:false, error:"server_error" | "db_not_configured" }
+
+const CODE_RE = /^[A-Z0-9]{6}$/;
+const MAX_CODES = 200;
+const RATE_LIMIT = 5; // per IP per minute
+
+function json(data, status = 200) {
+  return new Response(JSON.stringify(data), {
+    status,
+    headers: { 'Content-Type': 'application/json; charset=utf-8' },
+  });
+}
+
+function getClientIp(request) {
+  const cf = request.headers.get('CF-Connecting-IP');
+  if (cf) return cf.trim();
+  const xff = request.headers.get('X-Forwarded-For');
+  if (xff) return xff.split(',')[0].trim();
+  return 'unknown';
+}
+
+async function checkRateLimit(db, ip, endpoint, limit) {
+  const now = Math.floor(Date.now() / 1000);
+  const windowStart = now - 60;
+  await db.prepare('DELETE FROM rate_log WHERE ip = ? AND endpoint = ? AND ts < ?')
+    .bind(ip, endpoint, windowStart).run();
+  const row = await db.prepare(
+    'SELECT COUNT(*) AS n FROM rate_log WHERE ip = ? AND endpoint = ? AND ts >= ?'
+  ).bind(ip, endpoint, windowStart).first();
+  if (row && row.n >= limit) return false;
+  await db.prepare('INSERT INTO rate_log (ip, endpoint, ts) VALUES (?, ?, ?)')
+    .bind(ip, endpoint, now).run();
+  return true;
+}
+
+export async function onRequest(context) {
+  try {
+    const { request, env } = context;
+    if (request.method !== 'POST') {
+      return json({ ok: false, error: 'method_not_allowed' }, 405);
+    }
+    const db = env.DB;
+    if (!db) return json({ ok: false, error: 'db_not_configured' }, 500);
+
+    let body = null;
+    try { body = await request.json(); }
+    catch (e) { return json({ ok: false, error: 'invalid_json' }, 400); }
+    const code = typeof body?.code === 'string' ? body.code.trim().toUpperCase() : '';
+    if (!CODE_RE.test(code)) return json({ ok: false, error: 'invalid_code' }, 400);
+
+    const ip = getClientIp(request);
+    const allowed = await checkRateLimit(db, ip, 'add', RATE_LIMIT);
+    if (!allowed) return json({ ok: false, error: 'rate_limited' }, 429);
+
+    const existing = await db.prepare('SELECT code FROM codes WHERE code = ?')
+      .bind(code).first();
+    if (existing) return json({ ok: true, duplicate: true, code });
+
+    const countRow = await db.prepare(
+      'SELECT COUNT(*) AS n FROM codes WHERE used < 30'
+    ).first();
+    if (countRow && countRow.n >= MAX_CODES) {
+      return json({ ok: false, error: 'pool_full' }, 400);
+    }
+
+    const now = Math.floor(Date.now() / 1000);
+    // INSERT OR IGNORE + changes 檢查：兩人同時送同一組碼也只會寫入一次。
+    const res = await db.prepare(
+      'INSERT OR IGNORE INTO codes (code, used, created_at) VALUES (?, 0, ?)'
+    ).bind(code, now).run();
+    if (res.meta && res.meta.changes === 0) {
+      return json({ ok: true, duplicate: true, code });
+    }
+    return json({ ok: true, code, used: 0, remaining: 30 });
+  } catch (e) {
+    return json({ ok: false, error: 'server_error' }, 500);
+  }
+}
